@@ -8,13 +8,16 @@
         "lib": [
             "ES2021"
         ],
-        "moduleResolution":"node",
+        // TS6 起 "node"(node10) 已废弃，TS7 将移除；改用 bundler（兼容 CJS 输出并支持 exports 字段）
+        "moduleResolution":"bundler",
         "emitDecoratorMetadata": true,
         "experimentalDecorators": true,
         "allowSyntheticDefaultImports": true,
         "target": "ES2021",
         "sourceMap": true,
         "outDir": "./dist",
+        // TS6 起不再自动推断 rootDir：设置了 outDir 就必须显式声明，否则报 TS5011
+        "rootDir": "./src",
         // "baseUrl": "./",
         "incremental": true,
         "skipLibCheck": true,
