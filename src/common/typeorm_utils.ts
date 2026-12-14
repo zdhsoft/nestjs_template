@@ -33,20 +33,22 @@ export class XTypeormUtils {
      * @param paramObject 对象
      * @param paramRename 改名列表
      */
-    public static fieldRename(paramObject: any, paramRename: { f: string; t: string }[]) {
-        const keys = Object.keys(paramObject);
-        const s = new Set();
+    public static fieldRename<T extends object>(paramObject: T, paramRename: { f: string; t: string }[]): T {
+        const obj = paramObject as Record<string, unknown>;
+        const keys = Object.keys(obj);
+        const s = new Set<string>();
         keys.forEach((paramKey) => s.add(paramKey));
         for (const r of paramRename) {
             if (r.f === r.t) {
                 continue;
             }
             if (s.has(r.f)) {
-                paramObject[r.t] = paramObject[r.f];
-                delete paramObject[r.f];
+                obj[r.t] = obj[r.f];
+                delete obj[r.f];
                 s.delete(r.f);
             }
         }
+        return paramObject;
     }
     /**
      * 简化typeorm的Like方法
@@ -164,16 +166,17 @@ export class XTypeormUtils {
      * @param paramWhere 要处理的对象
      * @returns 处理的对象
      */
-    public static cleanNull(paramWhere: any) {
+    public static cleanNull<T extends object>(paramWhere: T): T {
+        const obj = paramWhere as Record<string, unknown>;
         const delKey: string[] = [];
-        for (const k in paramWhere) {
-            if (utils.isNull(paramWhere[k])) {
+        for (const k in obj) {
+            if (utils.isNull(obj[k])) {
                 delKey.push(k);
             }
         }
 
         for (const k of delKey) {
-            delete paramWhere[k];
+            delete obj[k];
         }
         return paramWhere;
     }

@@ -1,6 +1,6 @@
-import * as path from 'path';
+import * as path from 'node:path';
 import * as log4js from 'log4js';
-import * as util from 'util';
+import * as util from 'node:util';
 import { GetLogManager, ILog, datetimeUtils } from 'xmcommon';
 
 /** 普通日志文件输出 */
@@ -21,6 +21,7 @@ export enum EnumLogLevel {
     ERROR = 'ERROR',
     WARN  = ' WARN',
     MSG   = '  MSG',
+    FATAL = 'FATAL',
 }
 /** 颜色样式 */
 // prettier-ignore
@@ -64,7 +65,7 @@ function colored(paramMsg: { head: string; info: string }, paramColorStyle?: num
  * @param paramData 日志参数内容
  * @return
  */
-function buildLog(paramCategoryName: string, paramLevel: string, ...paramData: any[]) {
+function buildLog(paramCategoryName: string, paramLevel: string, ...paramData: unknown[]) {
     return {
         head: `[${datetimeUtils.nowDateString()} ${paramLevel}][${paramCategoryName}]`,
         info: util.format(...paramData),
@@ -84,29 +85,29 @@ class XLogFor4js implements ILog {
         return this.m_name;
     }
 
-    public trace(...paramLog: any[]): void {
+    public trace(...paramLog: unknown[]): void {
         const logInfo = buildLog(this.name, EnumLogLevel.TRACE, ...paramLog);
         normalLog.trace(colored(logInfo));
         consoleLog.trace(colored(logInfo, styles.blue));
     }
-    public debug(...paramLog: any[]): void {
+    public debug(...paramLog: unknown[]): void {
         const logInfo = buildLog(this.name, EnumLogLevel.DEBUG, ...paramLog);
         normalLog.debug(colored(logInfo));
         consoleLog.debug(colored(logInfo, styles.cyan));
     }
-    public log(...paramLog: any[]): void {
+    public log(...paramLog: unknown[]): void {
         const logInfo = buildLog(this.name, EnumLogLevel.LOG, ...paramLog);
 
         normalLog.info(colored(logInfo));
         consoleLog.info(colored(logInfo, styles.magenta));
     }
-    public info(...paramLog: any[]): void {
+    public info(...paramLog: unknown[]): void {
         const logInfo = buildLog(this.name, EnumLogLevel.INFO, ...paramLog);
 
         normalLog.info(colored(logInfo));
         consoleLog.info(colored(logInfo, styles.green));
     }
-    public error(...paramLog: any[]): void {
+    public error(...paramLog: unknown[]): void {
         const logInfo = buildLog(this.name, EnumLogLevel.ERROR, ...paramLog);
         const logMsg = colored(logInfo);
 
@@ -116,7 +117,7 @@ class XLogFor4js implements ILog {
         consoleLog.error(colored(logInfo, styles.red));
     }
 
-    public warn(...paramLog: any[]): void {
+    public warn(...paramLog: unknown[]): void {
         const logInfo = buildLog(this.name, EnumLogLevel.WARN, ...paramLog);
         const logMsg = colored(logInfo);
 
@@ -125,12 +126,22 @@ class XLogFor4js implements ILog {
         consoleLog.warn(colored(logInfo, styles.yellow));
     }
 
-    public msg(...paramLog: any[]): void {
+    public msg(...paramLog: unknown[]): void {
         const logInfo = buildLog(this.name, EnumLogLevel.MSG, ...paramLog);
         const logMsg = colored(logInfo);
         normalLog.log(logMsg);
         msgLog.log(logMsg);
         consoleLog.log(colored(logInfo, styles.red));
+    }
+
+    public fatal(...paramLog: unknown[]): void {
+        const logInfo = buildLog(this.name, EnumLogLevel.FATAL, ...paramLog);
+        const logMsg = colored(logInfo);
+
+        normalLog.error(logMsg);
+        errorLog.error(logMsg);
+
+        consoleLog.error(colored(logInfo, styles.red));
     }
 }
 /**

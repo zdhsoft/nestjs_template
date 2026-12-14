@@ -8,12 +8,12 @@
  */
 
 import yaml from 'js-yaml';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import _ from 'lodash';
 import type { Redis, RedisOptions } from 'ioredis';
-import type { XRedisStore } from '../common/session/xredis_store';
-import type { Store } from 'express-session';
+import type { IRedisStoreOptionsEx } from '../common/session/xredis_store';
+import type { Store, SessionOptions } from 'express-session';
 import type {
     ILRConfig,
     ILRConfigMySQL,
@@ -63,7 +63,7 @@ export class XConfigUtils {
      *  - undefined 配置不存在时，返回undefined
      *  - object 配置存在的时候，返回相应的对象
      */
-    public static getConfigByName<T = any>(paramName: string): T | undefined {
+    public static getConfigByName<T = unknown>(paramName: string): T | undefined {
         const retCfg = cfg[paramName];
         if (utils.isNotNull(retCfg)) {
             return _.cloneDeep(retCfg) as T;
@@ -201,7 +201,7 @@ export class XConfigUtils {
     }
 
     /** 生成指定的session选项 */
-    public static buildSessionOptions(): any {
+    public static buildSessionOptions(): SessionOptions {
         const sessionConfig = cfg?.session;
         const type = sessionConfig?.type;
         let store: Store | undefined = undefined;
@@ -255,7 +255,7 @@ export class XConfigUtils {
                     } else {
                         redis = new redisClass();
                     }
-                    redis.on('error', (paramError: any) => {
+                    redis.on('error', (paramError: Error & { code?: string }) => {
                         if (paramError) {
                             if (paramError.code !== 'ECONNRESET') {
                                 log.error('getRedis >>>----------', JSON.stringify(paramError));
@@ -268,15 +268,18 @@ export class XConfigUtils {
                         }
                     });
 
-                    (opts.store as any).client = redis as any;
-                    (opts.store as any).serializer = JSON;
-                    store = new RedisStore(opts.store) as XRedisStore;
+                    const storeOpts: IRedisStoreOptionsEx = {
+                        ...opts.store,
+                        client: redis,
+                        serializer: JSON,
+                    };
+                    store = new RedisStore(storeOpts);
                 }
                 break;
             default:
                 break;
         }
-        let retOptions: any = {};
+        let retOptions = {} as SessionOptions;
         if (sessionConfig?.options) {
             retOptions = _.cloneDeep(sessionConfig.options);
         }

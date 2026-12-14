@@ -6,7 +6,7 @@ import { XNestLogger } from './common/nest.logger';
 import { XHttpFilterFilter } from './common/http_filter.filter';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import session from 'express-session';
-import path from 'path';
+import path from 'node:path';
 import { XEnvUtils } from './env_utils';
 import { XConfigUtils } from './init/config_utils';
 import { XValidationPipe } from './common/validation_pipe';

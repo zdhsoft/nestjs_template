@@ -26,7 +26,7 @@ export class XRequestInterceptor implements NestInterceptor {
      * @param paramNext 后续调用函数
      * @returns
      */
-    intercept(paramContext: ExecutionContext, paramNext: CallHandler): Observable<any> {
+    intercept(paramContext: ExecutionContext, paramNext: CallHandler): Observable<unknown> {
         /** 请求开始时间 */
         const start = Date.now();
         /** 当前环境 */

@@ -9,9 +9,12 @@ import { XAPIException } from './api_exception';
  * 在main.ts的nestApp要将它设为全局的
  */
 
+/** 可构造的类型（用于判断 metatype 是否为内建类型） */
+type TConstructorLike = new (...paramArgs: never[]) => unknown;
+
 @Injectable()
 export class XValidationPipe implements PipeTransform {
-    async transform(paramValue: any, { metatype: paramMetaType }: ArgumentMetadata) {
+    async transform(paramValue: unknown, { metatype: paramMetaType }: ArgumentMetadata) {
         if (!paramMetaType || !this.toValidate(paramMetaType)) {
             return paramValue;
         }
@@ -40,8 +43,8 @@ export class XValidationPipe implements PipeTransform {
         return object;
     }
 
-    private toValidate(paramMetatype: Function): boolean {
-        const types: Function[] = [String, Boolean, Number, Array, Object];
+    private toValidate(paramMetatype: TConstructorLike): boolean {
+        const types: TConstructorLike[] = [String, Boolean, Number, Array, Object];
         return !types.includes(paramMetatype);
     }
 }

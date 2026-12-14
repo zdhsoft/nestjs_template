@@ -181,6 +181,7 @@ export interface ILRConfigSession {
 }
 
 /** mysql配置选项定义 */
+/* eslint-disable @typescript-eslint/no-explicit-any -- 配置项本来就是任意值，需要保留 any 以兼容 interface */
 export interface ILRConfigMySQL extends Record<string, any> {
     /** 配置的类型 */
     type: 'mysql';
@@ -203,6 +204,7 @@ export interface ILRConfigMySQL extends Record<string, any> {
 }
 
 /** 已知配置定义 */
+/* eslint-disable @typescript-eslint/no-explicit-any -- 配置项本来就是任意值，需要保留 any 以兼容 interface */
 export interface ILRConfig extends Record<string, any> {
     /** 服务启动侦听的端口号 */
     port?: number;

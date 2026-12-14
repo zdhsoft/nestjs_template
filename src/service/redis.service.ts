@@ -23,7 +23,7 @@ export class XRedisService {
         } else {
             redis = new redisClass();
         }
-        redis.on('error', (paramError: any) => {
+        redis.on('error', (paramError: Error & { code?: string }) => {
             if (paramError) {
                 if (paramError.code !== 'ECONNRESET') {
                     log.error('getRedis >>>----------', JSON.stringify(paramError));

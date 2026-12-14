@@ -5,8 +5,8 @@ import { Master } from '../decorator/master.decorator';
 @Master('一个示例用的Master')
 export class XSimpleMaster {
     private m_InitFlag: boolean;
-    m_Config: any;
-    static m_Instance: any;
+    m_Config: unknown;
+    static m_Instance?: XSimpleMaster;
     public constructor() {
         // 构造函数代码
     }
@@ -24,7 +24,7 @@ export class XSimpleMaster {
         } while (false);
         return r;
     }
-    public static getInstance() {
+    public static getInstance(): XSimpleMaster {
         if (!this.m_Instance) {
             this.m_Instance = new XSimpleMaster();
         }

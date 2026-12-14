@@ -15,23 +15,25 @@ export interface IRedisStoreOptionsEx extends IRedisStoreOptions {
     client?      : Redis;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const noop = (paramErr?: any, paramValue?: any) => {
-    console.log(`redis call back: err:${paramErr}, value:${paramValue}`);
+/** session 存储回调的通用签名（第二参数随各方法不同） */
+export type TSessionCallback<TValue = unknown> = (paramErr?: unknown, paramValue?: TValue) => void;
+
+const noop: TSessionCallback = (paramErr, paramValue) => {
+    console.log(`redis call back: err:${String(paramErr)}, value:${String(paramValue)}`);
 };
 
 /** 将Promise转换成回调 */
-function PromiseCallBack(paramResult: Promise<any>, paramCallBack = noop) {
+function PromiseCallBack<T>(paramResult: Promise<T>, paramCallBack: TSessionCallback<T> = noop) {
     paramResult
         .then(
-            (...paramArgs) => {
-                paramCallBack(undefined, ...paramArgs);
+            (paramValue) => {
+                paramCallBack(undefined, paramValue);
             },
-            (paramErr) => {
+            (paramErr: unknown) => {
                 paramCallBack(paramErr);
             },
         )
-        .catch((paramErr) => {
+        .catch((paramErr: unknown) => {
             paramCallBack(paramErr);
         });
 }
@@ -94,15 +96,15 @@ export class XRedisStore extends Store {
      * @param paramSessionId 指定的sessionId
      * @param paramCallBack 取到数据后的回调`
      */
-    get(paramSessionId: string, paramCallBack = noop): void {
+    get(paramSessionId: string, paramCallBack: TSessionCallback<SessionData | null> = noop): void {
         const r = this.m_Client.get(this.key(paramSessionId));
         // PromiseCallBack(r, paramCallBack);
         r.then(
             (paramValue) => {
-                const s = utils.JsonParse(paramValue as unknown as string);
+                const s = utils.JsonParse<SessionData>(String(paramValue));
                 paramCallBack(undefined, s);
             },
-            (paramErr) => {
+            (paramErr: unknown) => {
                 paramCallBack(paramErr, undefined);
             },
         );
@@ -115,7 +117,7 @@ export class XRedisStore extends Store {
      * @param paramSession
      * @returns
      */
-    private _getTTL(paramSession: any) {
+    private _getTTL(paramSession: SessionData): number {
         let ttl: number;
         if (paramSession && paramSession.cookie && paramSession.cookie.expires) {
             // 如果存在cookie并有超时时间
@@ -132,7 +134,7 @@ export class XRedisStore extends Store {
      * @param paramSession session数据
      * @param paramCallBack 设成完成后的回调
      */
-    public set(paramSessionId: string, paramSession: SessionData, paramCallBack = noop): void {
+    public set(paramSessionId: string, paramSession: SessionData, paramCallBack: TSessionCallback = noop): void {
         const value = this.m_Serializer!.stringify(paramSession);
 
         let ttl = 1;
@@ -157,7 +159,7 @@ export class XRedisStore extends Store {
      * @param paramCallBack 设成完成后的回调
      * @returns
      */
-    public touch(paramSessionId: string, paramSession: SessionData, paramCallBack = noop): void {
+    public touch(paramSessionId: string, paramSession: SessionData, paramCallBack: TSessionCallback = noop): void {
         if (this.m_DisableTouch || this.m_DisableTTL) return paramCallBack();
         const r = this.m_Client.expire(this.key(paramSessionId), this._getTTL(paramSession));
         r.then(
@@ -175,7 +177,7 @@ export class XRedisStore extends Store {
                     paramCallBack(paramErr);
                 }
             },
-        ).catch((paramReason: any) => {
+        ).catch((paramReason: unknown) => {
             paramCallBack(paramReason);
         });
     }
@@ -184,7 +186,7 @@ export class XRedisStore extends Store {
      * @param paramSessionId 对应的session id
      * @param paramCallBack 设成完成后的回调
      */
-    public destroy(paramSessionId: string, paramCallBack: (err?: any) => void): void {
+    public destroy(paramSessionId: string, paramCallBack: TSessionCallback = noop): void {
         const r = this.m_Client.del(this.key(paramSessionId));
         PromiseCallBack(r, paramCallBack);
     }
@@ -193,9 +195,9 @@ export class XRedisStore extends Store {
      * 清除所有的session
      * @param paramCallBack 完成后的回调
      */
-    public clear(paramCallBack = noop): void {
+    public clear(paramCallBack: TSessionCallback = noop): void {
         const r = this._getAllKeys();
-        const callback = (paramErr?: any, paramKeys?: string[]) => {
+        const callback = (paramErr?: unknown, paramKeys?: string[]) => {
             if (utils.isNotNull(paramErr)) {
                 paramCallBack(paramErr);
             } else {
@@ -213,9 +215,9 @@ export class XRedisStore extends Store {
      * 计算当前session的数量
      * @param paramCallBack 完成后的回调
      */
-    public length(paramCallBack = noop): void {
+    public length(paramCallBack: TSessionCallback<number> = noop): void {
         const r = this._getAllKeys();
-        const callback = (paramErr?: any, paramKeys?: string[]) => {
+        const callback = (paramErr?: unknown, paramKeys?: string[]) => {
             if (utils.isNotNull(paramErr)) {
                 paramCallBack(paramErr);
             } else {
@@ -232,10 +234,10 @@ export class XRedisStore extends Store {
      * 取所有session的id
      * @param paramCallBack 完成后的回调, 回调中返回所有的id
      */
-    public ids(paramCallBack = noop) {
+    public ids(paramCallBack: TSessionCallback = noop) {
         const prefixLen = this.m_Prefix!.length;
         const r = this._getAllKeys();
-        const callback = (paramErr?: any, paramKeys?: string[]) => {
+        const callback = (paramErr?: unknown, paramKeys?: string[]) => {
             if (utils.isNotNull(paramErr)) {
                 paramCallBack(paramErr);
             } else {
@@ -256,36 +258,42 @@ export class XRedisStore extends Store {
      * 取所有session数据，包括id
      * @param paramCallBack 完成后的回调, 回调中返回所有的session数据和id
      */
-    public all(paramCallBack = noop) {
+    public all(
+        paramCallBack: (paramErr?: unknown, paramSessions?: SessionData[] | null) => void = noop,
+    ) {
         const prefixLen = this.m_Prefix!.length;
         const r = this._getAllKeys();
         let sessionKeys: string[] = [];
 
-        const mgetCallback = (paramErr?: any, paramSessions?: string[]) => {
+        const mgetCallback = (paramErr?: unknown, paramSessions?: (string | null)[]) => {
             if (utils.isNotNull(paramErr)) {
                 paramCallBack(paramErr);
             } else if (Array.isArray(paramSessions) && paramSessions.length > 0) {
-                const sd: any[] = [];
+                const sd: Record<string, unknown>[] = [];
                 const serializer = this.m_Serializer;
                 for (let i = 0; i < paramSessions.length; i++) {
                     const d = paramSessions[i];
                     if (utils.isNull(d)) {
                         continue;
                     }
-                    const data: any = serializer?.parse(d);
+                    const data = serializer?.parse(String(d));
                     if (utils.isNull(data)) {
                         continue;
                     }
-                    data.id = sessionKeys[i].substring(prefixLen);
-                    sd.push(data);
+                    if (typeof data !== 'object' || data === null) {
+                        continue;
+                    }
+                    const item = data as Record<string, unknown>;
+                    item.id = sessionKeys[i].substring(prefixLen);
+                    sd.push(item);
                 }
-                paramCallBack(undefined, sd);
+                paramCallBack(undefined, sd as unknown as SessionData[]);
             } else {
                 paramCallBack(undefined, []);
             }
         };
 
-        const allkeyCallback = (paramErr?: any, paramKeys?: string[]) => {
+        const allkeyCallback = (paramErr?: unknown, paramKeys?: string[]) => {
             if (utils.isNotNull(paramErr)) {
                 paramCallBack(paramErr);
             } else if (Array.isArray(paramKeys) && paramKeys.length > 0) {
@@ -316,7 +324,7 @@ export class XRedisStore extends Store {
      * @returns
      */
     private async _scanKeys(paramPattern: string, paramCursor = 0, paramCount = 100) {
-        const keys: any = {};
+        const keys: Record<string, true> = {};
         let currCursor = String(paramCursor);
         do {
             // scan(cursor: string | number, patternToken: "MATCH", pattern: string, countToken: "COUNT", count: string | number, callback?: Callback<[cursor: string, elements: string[]]>): Promise<[cursor: string, elements: string[]]>

@@ -33,7 +33,7 @@ import { RequestInterceptor } from './common/request.interceptor';
 import { HttpFilterFilter } from './common/http_filter.filter';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import * as session from 'express-session';
-import * as path from 'path';
+import * as path from 'node:path';
 import { AuthGuard } from './common/auth.guard';
 import { EnvUtils } from './env_utils';
 import { ConfigUtils } from './init/config_utils';
