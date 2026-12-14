@@ -80,6 +80,41 @@ export class XConfigUtils {
         return Number.isInteger(paramValue) ? (paramValue as number) : paramDefault;
     }
 
+    /**
+     * 取字符串选项（宽松版本）
+     * - yaml 中未加引号的纯数字值会被解析成 number，比如 password: 123456
+     * - 这种值如果只用 isString 判断，就会取不到配置，退回到缺省值
+     * - 这里把 number / boolean 也转换成字符串，避免读取配置失败
+     * @param paramValue 配置中的原值
+     * @param paramDefault 无法转换时使用的缺省值
+     */
+    public static stringOptsEx(paramValue: unknown, paramDefault: string): string {
+        if (_.isString(paramValue)) {
+            return paramValue as string;
+        }
+        if (_.isNumber(paramValue) || _.isBoolean(paramValue)) {
+            return String(paramValue);
+        }
+        return paramDefault;
+    }
+
+    /**
+     * 取整数选项（宽松版本）
+     * - 同上，yaml 中加了引号的数字会被解析成字符串，比如 port: "3307"
+     * @param paramValue 配置中的原值
+     * @param paramDefault 无法转换时使用的缺省值
+     */
+    public static intOptsEx(paramValue: unknown, paramDefault: number): number {
+        if (Number.isSafeInteger(paramValue)) {
+            return paramValue as number;
+        }
+        if (_.isString(paramValue)) {
+            const n = Number(paramValue);
+            return Number.isSafeInteger(n) ? n : paramDefault;
+        }
+        return paramDefault;
+    }
+
     public static numberOpts(paramValue: unknown, paramDefault: number): number {
         return _.isNumber(paramValue) ? (paramValue as number) : paramDefault;
     }
@@ -103,21 +138,21 @@ export class XConfigUtils {
     private static initMySQLStoreOptions(paramOptions: ILRSessionMySQLStoreOptions) {
         const ret: ILRSessionMySQLStoreOptions = {};
 
-        ret.port = this.intOpts(paramOptions?.port, 3306);
-        ret.host = this.stringOpts(paramOptions?.host, 'localhost');
-        ret.database = this.stringOpts(paramOptions?.database, 'db_session');
-        ret.user = this.stringOpts(paramOptions?.user, 'root');
-        ret.password = this.stringOpts(paramOptions?.password, '');
+        ret.port = this.intOptsEx(paramOptions?.port, 3306);
+        ret.host = this.stringOptsEx(paramOptions?.host, 'localhost');
+        ret.database = this.stringOptsEx(paramOptions?.database, 'db_session');
+        ret.user = this.stringOptsEx(paramOptions?.user, 'root');
+        ret.password = this.stringOptsEx(paramOptions?.password, '');
         ret.createDatabaseTable = this.boolOpts(paramOptions?.createDatabaseTable, true);
-        ret.connectionLimit = this.intOpts(paramOptions?.connectionLimit, 1);
-        ret.chatset = this.stringOpts(paramOptions?.chatset, 'utf8mb4');
+        ret.connectionLimit = this.intOptsEx(paramOptions?.connectionLimit, 1);
+        ret.chatset = this.stringOptsEx(paramOptions?.chatset, 'utf8mb4');
         const schema = this.objectOpts(paramOptions?.schema, {}) as ILRSessionMySQLStoreSchema;
         ret.schema = schema;
-        schema.tableName = this.stringOpts(paramOptions?.schema?.tableName, 'sessions');
+        schema.tableName = this.stringOptsEx(paramOptions?.schema?.tableName, 'sessions');
         schema.columnNames = this.objectOpts(paramOptions?.schema?.columnNames, {}) as ILRSessionMySQLStoreClumnNames;
-        schema.columnNames.session_id = this.stringOpts(paramOptions?.schema?.columnNames?.session_id, 'session_id');
-        schema.columnNames.expires = this.stringOpts(paramOptions?.schema?.columnNames?.expires, 'expires');
-        schema.columnNames.data = this.stringOpts(paramOptions?.schema?.columnNames?.data, 'data');
+        schema.columnNames.session_id = this.stringOptsEx(paramOptions?.schema?.columnNames?.session_id, 'session_id');
+        schema.columnNames.expires = this.stringOptsEx(paramOptions?.schema?.columnNames?.expires, 'expires');
+        schema.columnNames.data = this.stringOptsEx(paramOptions?.schema?.columnNames?.data, 'data');
 
         log.info('session mysql config:\n' + JSON.stringify(ret, null, 2));
         return ret;
@@ -143,11 +178,11 @@ export class XConfigUtils {
         const retOpts: ILRConfigMySQL = { type: 'mysql' };
         // prettier-ignore
         {
-            retOpts.host        = _.isString(mysqlOpts?.host) ? mysqlOpts.host : 'localhost';
-            retOpts.port        = Number.isSafeInteger(mysqlOpts?.port) ? mysqlOpts.port : 3306;
-            retOpts.username    = _.isString(mysqlOpts?.username) ? mysqlOpts.username : 'root';
-            retOpts.password    = _.isString(mysqlOpts.password) ? mysqlOpts.password : '';
-            retOpts.database    = _.isString(mysqlOpts?.database) ? mysqlOpts.database : 'test';
+            retOpts.host        = this.stringOptsEx(mysqlOpts?.host, 'localhost');
+            retOpts.port        = this.intOptsEx(mysqlOpts?.port, 3306);
+            retOpts.username    = this.stringOptsEx(mysqlOpts?.username, 'root');
+            retOpts.password    = this.stringOptsEx(mysqlOpts?.password, '');
+            retOpts.database    = this.stringOptsEx(mysqlOpts?.database, 'test');
             retOpts.entities    = Array.isArray(mysqlOpts?.entities) ? mysqlOpts.entities : ['dist/db/*{.ts,.js}'];
             retOpts.synchronize = _.isBoolean(mysqlOpts?.synchronize) ? mysqlOpts.synchronize : false;
             retOpts.logging     = _.isBoolean(mysqlOpts?.logging) ? mysqlOpts.logging : false;
@@ -163,9 +198,9 @@ export class XConfigUtils {
         const retOpts: IRedisStoreOptions = {};
         // prettier-ignore
         {
-            retOpts.prefix            = utils.stringOpts(opts.prefix, `session_${XEnvUtils.env}`);
-            retOpts.scanCount         = utils.intOpts(opts.scanCount, 100);
-            retOpts.ttl               = utils.intOpts(opts.ttl, 86400);
+            retOpts.prefix            = this.stringOptsEx(opts.prefix, `session_${XEnvUtils.env}`);
+            retOpts.scanCount         = this.intOptsEx(opts.scanCount, 100);
+            retOpts.ttl               = this.intOptsEx(opts.ttl, 86400);
             retOpts.disableTTL        = utils.boolOpts(opts.disableTTL, false);
             retOpts.disableTouch      = utils.boolOpts(opts.disableTouch, false);
             retOpts.captureRejections = opts.captureRejections;
@@ -187,15 +222,15 @@ export class XConfigUtils {
             retOpts.url = opts.url;
         } else {
             retOpts.opts = {};
-            if (opts.cfg?.username) {
-                retOpts.opts.username = opts.cfg?.username;
+            if (utils.isNotNull(opts.cfg?.username)) {
+                retOpts.opts.username = this.stringOptsEx(opts.cfg?.username, '');
             }
-            if (opts.cfg?.password) {
-                retOpts.opts.password = opts.cfg?.password;
+            if (utils.isNotNull(opts.cfg?.password)) {
+                retOpts.opts.password = this.stringOptsEx(opts.cfg?.password, '');
             }
-            retOpts.opts.host = utils.stringOpts(opts.cfg?.host, '127.0.0.1');
-            retOpts.opts.port = utils.intOpts(opts.cfg?.port, 6379);
-            retOpts.opts.db = utils.intOpts(opts.cfg?.database, 0);
+            retOpts.opts.host = this.stringOptsEx(opts.cfg?.host, '127.0.0.1');
+            retOpts.opts.port = this.intOptsEx(opts.cfg?.port, 6379);
+            retOpts.opts.db = this.intOptsEx(opts.cfg?.database, 0);
         }
         return retOpts;
     }

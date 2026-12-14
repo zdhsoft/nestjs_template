@@ -2,224 +2,363 @@
   <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo_text.svg" width="320" alt="Nest Logo" /></a>
 </p>
 
-# 项目：nestjs_template
+# nestjs_template
+
 - 作者：zdhsoft
-- 日期：2023-05-19
-- 基于nestjs的后端系统
-- License:
+- 版本：1.2.0（NestJS 12 / TypeScript 6）
+- 说明：基于 NestJS 的后端工程模板。开箱即带多环境配置、日志、session、统一返回、异常处理、登录守卫与 Swagger。
 
+---
 
-## 1. Description
+## 1. 环境要求
 
-### 1.1 环境说明
-- 这个工程默认使用vscode, 并已经集成了vscode运行所需要必要配置
-- 这里使用eslint对代码进行检查 具体配置查看 .eslintrc.js 使用npm run lint对代码做整检查
-- 这里使用prettier对代码进行格式化，具体配置看 .prettierrc  使用npm run format可以对整个项目代码格式化
-- 这里需要这装插件：ESLint, 和 Prettier - Code formatter
-- .gitigonore 这里配置了一些，可以忽略的文件，使他们不会进入git管理
+| 依赖 | 要求 |
+| --- | --- |
+| Node.js | `package.json` 的 `engines` 要求 `^22.22.3 \|\| ^24.15.0 \|\| >=26.0.0` |
+| 包管理器 | npm |
+| 编译 | SWC（`nest-cli.json` 中 `builder: "swc"`，比 ts-loader 快一个量级） |
+| 可选服务 | MySQL（TypeORM / session 落库）、Redis（session / 业务缓存） |
 
-### 1.2 配置
-- 这里工程已经支持多环境配置，每个环境使用指定的配置。配置文件全在config目录下面
-- 这里使用的配置是yaml格式的文件，文件名格式：env.环境名称.yaml，其中，env.default.yaml是一个全局的默认配置，实际环境的配置会替换env.default.yaml存在的配置
-- 配置处理的代码，放在src/init/init.ts文件，在main.ts最开的包含中，要第一个引入这个模块
-```typescript
-// main.ts
-import './init/init';   //在main.ts最上面，要引入这个模块
-import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
-import { getLogger } from 'xmcommon';
-import { NestLogger } from './common/nest.logger';
-import { RequestInterceptor } from './common/request.interceptor';
-import { HttpFilterFilter } from './common/http_filter.filter';
-import { NestExpressApplication } from '@nestjs/platform-express';
-import * as session from 'express-session';
-import * as path from 'node:path';
-import { AuthGuard } from './common/auth.guard';
-import { EnvUtils } from './env_utils';
-import { ConfigUtils } from './init/config_utils';
-import { ValidationPipe } from './common/validation_pipe';
+编辑器默认使用 VS Code / Cursor，仓库已内置 `.vscode/launch.json` 与 `.vscode/tasks.json`。推荐安装插件：**ESLint**、**Prettier - Code formatter**。
+
+## 2. 快速开始
+
+```bash
+# 安装依赖
+npm install
+
+# 开发（watch，改动自动重编译重启）
+npm run start:dev
+
+# 编译后以测试环境运行
+npm run build
+node dist/main --env test
 ```
-- src/init/init.ts 首先会初会化全局的日志文件，然后初始化环境变量，最后加载对应的环境的配置文件
-- 程序启动会，会在config/final生成最终的配置文件，分别是finalConfig.环境名称.json和finalConfig.环境名称.yaml
 
-### 1.3 已经集成的模块功能
-#### 1.3.1 session
-- 这里已经集成了session,支持基于内存，文件，redis和mysql四种存放session的方式。（在实际测试使用中，发现使用文件存储的,老是会存在一些问题）
-- 详见src/init/config_utils.ts中的buildSessionOptions
-#### 1.3.2 log4js
-- 这里已经集成了log4js生成日志，有三个输出分别是console，日志文件和错误日志文件
-#### 1.3.3 这里集成了全局的守护的功能：auth.guards.ts
-- 这个会对api做登录检查，有需要登录的，如果没有登录，返回没有登录的错误
-- 新的版本，对这个功能已经重新做了调整，之前是通过指定的url前缀来忽略，现在改用装饰器NotAuth(not_auth.ts)来实现这个功能。
-- 只需要在不要验证登录的请求加上这个，就可以了。  参考app.controller.ts中的例子
-- 另外，auth.guards由之前的设为全局，改成了在app_module里面提供了。
-#### 1.3.4 全局的验证管道: validation_pipe.ts
-- 这个主要是针对class-validator和class-transformer的依赖参数注入，这方面的资料比较多，可以看官方文档
-#### 1.3.5 全局的异常处理 http_filter.filter.ts
-- 这个主要是将抛出的异常获取，并转换为通用的返回方式
-#### 1.3.6 全局的返回处理 这块代码在全局的拦截器里面 request.interceptor.ts
-- nestjs没有默认的固定返回结构，可以返回任何内容。这里专门针对api的调用，做统一返回处理
-- 之前由url来判断是否检查的，现在改成了装饰器NotCheck（not_check.ts)来实现这个功能
-#### 1.3.7 全局的拦截器 request.interceptor.ts
-- 这里主要的是处理POST 201的返回，将它变成为200，
-- 增加请求处理前后的日志打印和耗时打印，用于调试
-- 另外，request.interceptor由之前的设为全局，改成了在app_module里面提供了。
-#### 1.3.7 集成swagger
-- 在开发模式下，集成了  http://xxxx/apidoc方式访问
+启动后可访问：
 
-### 1.4 运行环境说明(envid)
-#### 1.4.1 运行环境与配置
-- 一般情况下，运行环境主要有两个，一个是测试运行环境，一个是生产运行环境，不同的环境要加载不同的配置
-- 在这里启动的时候，需要指明envid，告诉系统这次运行的是什么环境。
-  - 通过个envid可以加载config/env.xxx.ymal的配置文件
-  - 如envid='test',则会加载config/env.test.yaml
-  - 默认的envid是'local'，除此之外，还有一个缺省环境，对一些所有环境公有的配置，可以放到env.default.yaml中,  这样可以减少配置量。在实际的环境如果有同名的，则实际的配置会替换在default中的配置。
-  - 如果程序启动，需要指定环境id,则只要传入参数就可以，如下启动'test'环境。
-  ```bash
-  node dist/main.js --envid test
-  ```
-#### 1.4.2 增加自定义环境说明
-- 默认的工程，提供了四个默认环境与配置，分别是,default, test, local, production，这些环境都定义在EnumRuntimeEnv这个枚举中
-- 枚举等运行环境相关配置放在文件，src/env_utils.ts中
+- **业务接口**：`http://localhost:<port>/`
+  - `GET /notauth` → 免登录、免统一返回包装，直接返回 `Hello World!`
+  - `GET /test` → 需要登录（未登录时抛出「您还没有登录!」）
+- **接口文档**：`http://localhost:<port>/apidoc`（**仅开发环境**注册，`production` / `simple` 不注册）
+- **静态资源**：`public/` 目录映射到站点根路径，例如 `public/scripts/lr.js` → `/scripts/lr.js`
+- **视图模板**：`view/` 目录 + EJS 引擎（该目录默认不存在，用到时自建）
+
+## 3. npm scripts
+
+| 命令 | 作用 |
+| --- | --- |
+| `npm run prebuild` | `rimraf dist`，清空编译产物 |
+| `npm run build` | `nest build`，SWC 编译到 `dist` |
+| `npm run start` | `nest start`，编译后运行一次 |
+| `npm run start:dev` | `nest start --watch` |
+| `npm run start:debug` | lint → build → `nest start --debug --watch` |
+| `npm run start:prod` | `node dist/main --env test` |
+| `npm run lint` | ESLint 检查并自动修复 `src/**/*.ts` |
+| `npm run format` | Prettier 格式化 `src` 与 `test` |
+| `npm run test` | Jest 单元测试（详见第 8 节，当前无测试用例） |
+| `npm run test:e2e` | e2e 测试，配置见 `test/jest-e2e.json` |
+| `npm run test:cov` | 覆盖率，输出到 `coverage/` |
+
+## 4. 目录结构
+
+```
+├── config/                      # 配置文件（按环境加载）
+│   ├── env.default.yaml         # 公共默认配置，各环境共享
+│   ├── env.local.yaml           # 本地调试
+│   ├── env.test.yaml            # 测试
+│   ├── env.simple.yaml          # 示例（被视作生产环境）
+│   ├── env.production.yaml      # 生产
+│   ├── log4js.js / log4js.yaml  # 日志配置（实际读取的是 .js）
+│   └── final/                   # 运行时生成的最终配置（已 gitignore）
+├── public/                      # 静态资源，映射到 /
+├── src/
+│   ├── main.ts                  # 入口：session、静态资源、全局管道/过滤器、Swagger
+│   ├── app.module.ts            # 根模块：TypeORM、全局守卫/拦截器、Service
+│   ├── env_utils.ts             # 环境枚举与环境判断（XEnvUtils）
+│   ├── error/error_code.ts      # 业务错误码 EnumErrorCode
+│   ├── init/
+│   │   ├── init.ts              # 启动最早的初始化：日志 → 环境 → 配置 → master
+│   │   ├── config_utils.ts      # 配置加载、session 构建、MySQL/Redis 选项构建
+│   │   └── config_def.ts        # 配置结构类型定义
+│   ├── common/
+│   │   ├── decorator/           # NotAuth / NotCheck / Master / xmIsCharDight
+│   │   ├── master/              # master 模块与动态加载器（*.master.ts）
+│   │   ├── session/             # 自研 Redis session store
+│   │   ├── auth.guard.ts        # 全局登录守卫
+│   │   ├── request.interceptor.ts  # 全局拦截器（统一返回、耗时日志）
+│   │   ├── http_filter.filter.ts   # 全局异常过滤器
+│   │   ├── validation_pipe.ts   # 全局参数校验管道
+│   │   ├── ret_utils.ts         # 统一返回结构 IHttpRet
+│   │   ├── common_dto.ts        # 通用分页 DTO / 预置校验消息
+│   │   ├── typeorm_utils.ts     # XTypeormUtils：查询与事务封装
+│   │   └── log4js.ts            # 日志初始化，接管 console
+│   └── service/redis.service.ts # XRedisService：ioredis 封装
+├── test/                        # e2e 测试
+├── eslint.config.mjs            # ESLint flat config（旧的 .eslintrc.js 已废弃）
+├── .prettierrc                  # tabWidth 4 / 单引号 / printWidth 120 / CRLF
+├── nest-cli.json                # SWC 编译配置
+└── tsconfig*.json
+```
+
+## 5. 配置系统
+
+### 5.1 加载顺序与优先级
+
+配置文件为 YAML 格式，文件名必须为 `env.<环境名>.yaml`，放在**工作目录**的 `config/` 下（按 `process.cwd()` 解析，因此必须在项目根目录启动）。
+
+1. 先加载 `config/env.default.yaml`（各环境公共配置）
+2. 再加载 `config/env.<envid>.yaml`，**同名键覆盖** default 的值
+3. 合并结果写入全局配置，并输出两份最终配置到 `config/final/`：
+   - `finalConfig.<envid>.json`
+   - `finalConfig.<envid>.yaml`
+
+代码中一律通过 `XConfigUtils.getConfig()` / `XConfigUtils.getConfigByName(name)` 取配置，返回的都是**深拷贝**，修改它不影响全局配置。
+
+### 5.2 运行环境（envid）
+
+内置环境定义在 `src/env_utils.ts` 的 `EnumRuntimeEnv`：
+
 ```typescript
-/** 可以环境常量定义 */
 export enum EnumRuntimeEnv {
-    /** 缺省配置环境 */
     default = 'default',
-    /** 测试 */
     test = 'test',
-    /** 本地调试环境 */
     local = 'local',
-    /** 生产环境 */
     production = 'production',
+    simple = 'simple',
 }
 ```
-- 如果要新增加运行环境，第一步先在EnumRuntimeEnv增加新的枚举值，第二步，在config/增加一个新的配置文件。下示是示例增加一个simple环境
+
+- 默认环境是 `local`。
+- 启动参数是 **`--env <envid>`**，也支持 `--env=<envid>`：
+
+  ```bash
+  node dist/main --env test
+  node dist/main --env=production
+  ```
+
+- 传入的 envid 必须是 `EnumRuntimeEnv` 中的合法值，**非法值会静默回退到 `local`**。
+- `production_env_list` 中的环境被视为生产环境（`XEnvUtils.isDev === false`），当前为 `production` 与 `simple`；生产环境不注册 Swagger。
+
+### 5.3 新增一个环境
+
+1. 在 `EnumRuntimeEnv` 增加枚举（**名称与值必须相同**），例如 `staging = 'staging'`。
+2. 复制 `config/env.default.yaml` 为 `config/env.staging.yaml` 并按需修改。
+3. 若该环境属于生产环境，把 `EnumRuntimeEnv.staging` 加入 `production_env_list`。
+4. 启动时带上 `--env staging`。
+
+### 5.4 配置项速查
+
+| 配置段 | 用途 |
+| --- | --- |
+| `port` | 服务侦听端口，代码缺省 `3000`，实际各 env 文件为 `4000`（生产 `3998`） |
+| `path.runtime` | 运行时数据目录，默认 `runtime`，通过 `XConfigUtils.getRuntimePath()` 获取 |
+| `mysql` | TypeORM 数据源。缺省时 `buildMySQLOption()` 返回 `undefined`，会导致 `forRoot` 失败，**必填** |
+| `session` | session 存储配置，见 5.5 |
+| `redis` | `XRedisService` 使用的 Redis。`enabled` 默认 `true`；`url` 与 `cfg` 二选一，`url` 优先 |
+
+### 5.5 Session 存储
+
+由 `XConfigUtils.buildSessionOptions()` 按 `session.type` 构建，支持四种：
+
+| type | 说明 |
+| --- | --- |
+| `memory` | 走 express-session 默认内存存储，仅适合本地 |
+| `file` | `session-file-store`，配置见 `fileStoreOptions`（`path`、`ttl`）。实际使用中偶发异常，慎用于生产 |
+| `mysql` | `express-mysql-session`，配置见 `mysqlStoreOptions`；表名与字段名可自定义，默认表 `sessions` |
+| `redis` | 自研 `XRedisStore`（`src/common/session/xredis_store.ts`），配置见 `redisOptions.store`（`prefix`、`ttl` 等）与 `redisOptions.redis` |
+
+```yaml
+session:
+  type: redis
+  options:               # 原样透传给 express-session
+    secret: your_secret
+    name: your_cookie_name
+    rolling: true
+    resave: false
+    saveUninitialized: false
+  redisOptions:
+    store:
+      prefix: 'session:test:'
+      ttl: 7200
+    redis:
+      url:                 # 优先；形如 redis://:pass@127.0.0.1:6380/4
+      cfg:                 # url 为空时生效
+        host: 127.0.0.1
+        port: 6379
+        database: 0
+        username:          # 需要 Redis >= 6
+        password:
+```
+
+## 6. 内置能力
+
+### 6.1 启动流程
+
+`src/main.ts` **第一行**必须是 `import './init/init';`，它按序完成：
+
+1. 初始化 log4js（读取 `config/log4js.js`），并接管 `console.*`
+2. 解析启动参数、确定运行环境（`initEnv()`）
+3. 加载并合并 YAML 配置，输出 `config/final/*`
+4. 动态加载 `src/common/master/*.master.js`，执行 `initMaster()` 初始化各 master 模块（失败直接 `process.exit`）
+
+之后才创建 Nest 应用：挂 session → 静态资源 → 视图引擎 → 全局管道/过滤器 →（开发环境）Swagger → 监听端口。
+
+### 6.2 日志（log4js）
+
+`src/common/log4js.ts` 基于 log4js 封装，输出四路：
+
+| appender | 文件 | 内容 |
+| --- | --- | --- |
+| `log` | `logs/log.log` | 全部普通日志 |
+| `err` | `logs/err.log` | error / warn / fatal |
+| `msg` | `logs/msg.log` | `msg()` 专用（报文） |
+| `console` | stdout | 带颜色 |
+
+业务代码统一用：
+
 ```typescript
-// 第一步： 在EnumRuntimeEnv增加simple枚举值的定义，要求名称与值相同
-export enum EnumRuntimeEnv {
-  /** 缺省配置环境 */
-  default = 'default',
-  /** 测试 */
-  test = 'test',
-  /** 本地调试环境 */
-  local = 'local',
-  /** 生产环境 */
-  production = 'production',
-  /** 新增加的环境 */
-  simple = 'simple',
-}
-
-// 第二步：在config目录下，复制env.default.yaml，并改名为env.simple.yaml，
-// 第三步：再用编辑器编译env.simple.yaml文件，配置simple实际需要的配置
-// 第四步：启动的时候，带上启动参数： node dist/main.js --envid simple
-// 这样就实现了新增环境要求
-```
-- 如果有些环境，是要视步生产环境的，则只需要将EenumRuntimeEnv.simple加到生产环境id列表中去就可以了，在src/env_utils.ts中有一个生产环境id数组：production_env_list。如下增加
-```typescript
-/** 被视为生产环境的环境id数组 */
-const production_env_list = [EnumRuntimeEnv.production, EnumRuntimeEnv.simple];
-// 系统启动后，就可以看到取得当前系统环境定义
-/** 全局环境配置 */
-const env: IEnv = {
-  env: EnumRuntimeEnv.local,
-  /** 是否是开发环境 */
-  isDev: true,
-};
-// 使用的时候，在代码调用
-if(XEnvUtils.isDev) {
-  console.log('这是一个开发环境');
-} else {
-  console.log('这是一个生产环境');
-}
+import { getLogger } from 'xmcommon';
+const log = getLogger(__filename);
+log.info('...');
 ```
 
-## 2 安装依赖环境
+`XNestLogger` 让 Nest 框架自身的日志也走这套体系。
 
-```bash
-$ npm install
-```
-## 3 运行app
+### 6.3 统一返回结构
 
-### 3.1 在vscode下面
-- 这个模板工程已经配置好了相应的vscode配置，可以在vscode下面，按F5开始调试运行
-- 下面是配置的内容.
+拦截器 `XRequestInterceptor` 会把 controller 返回值转为统一结构，要求 **controller 返回 `XCommonRet`**：
+
 ```json
-{
-    // 使用 IntelliSense 了解相关属性。
-    // 悬停以查看现有属性的描述。
-    // 欲了解更多信息，请访问: https://go.microsoft.com/fwlink/?linkid=830387
-    "version": "0.2.0",
-    "configurations": [
-        {
-            "type": "pwa-node",
-            "request": "launch",
-            "name": "编译并运行 - 本地测试",
-            "console": "integratedTerminal",
-            "skipFiles": [
-                "<node_internals>/**"
-            ],
-            "program": "${workspaceFolder}\\dist\\main.js",
-            "preLaunchTask": "npmBuild",
-            "args": ["--env", "test"],
-            "outFiles": [
-                "${workspaceFolder}/dist/**/*.js"
-            ]
-        },
-        {
-            "type": "pwa-node",
-            "request": "launch",
-            "name": "直接运行，不编译 - 本地测试",
-            "console": "integratedTerminal",
-            "skipFiles": [
-                "<node_internals>/**"
-            ],
-            "program": "${workspaceFolder}\\dist\\main.js",
-            "args": ["--env", "test"],
-            "outFiles": [
-                "${workspaceFolder}/dist/**/*.js"
-            ]
-        }
-    ]
+{ "ret": 0, "msg": "ok", "data": {} }
+```
+
+- `ret === 0` 表示成功，其它值见 `src/error/error_code.ts` 的 `EnumErrorCode`。
+- POST 默认的 `201` 会被改写为 `200`。
+- 每个请求打印 `[seq]==> METHOD url` 与带耗时的 `<==` 日志。
+- 若返回值不是 `XCommonRet`，会记录错误日志并原样返回。
+
+不需要包装的接口加 `@NotCheck()`。
+
+### 6.4 异常处理
+
+`XHttpFilterFilter` 捕获所有 `Error`，统一输出：
+
+```json
+{ "ret": 1, "msg": "...", "statusCode": 200, "url": "/xxx" }
+```
+
+HTTP 状态码恒为 `200`，错误信息通过 `ret` 表达。业务中抛出 `XAPIException(code, msg)` 即可携带自定义错误码。
+
+### 6.5 登录守卫
+
+`XAuthGuard` 以 `APP_GUARD` 全局注册，默认**所有接口都要求登录**（判断 `req.session.isLogin === true`）。放行方式：
+
+```typescript
+@Get('notauth')
+@NotAuth()          // 免登录
+@NotCheck()         // 同时跳过统一返回包装
+getHello(): string {
+    return 'Hello World!';
 }
 ```
-#### 3.1.1 编译并运行 - 本地测试
-这个是针对已有变动代码了，则需要在这里运行，这里会对代码做检查，并且编译，最后才是运行
-#### 3.1.2 直接运行，不编译 - 本地测试
-这个是没有变动代码，可以直接开始调试运行
 
-### 3.2 命令行
+session 数据结构见 `src/common/constant.ts` 的 `ISession`（含 `isLogin`、`user`、`error`）。
 
-```bash
-# development
-$ npm run start
+### 6.6 参数校验
 
-# watch mode
-$ npm run start:dev
+`XValidationPipe` 基于 class-validator / class-transformer，全局注册。校验失败抛出 `EnumErrorCode.QUERY_PARAM_INVALID_FAIL`。通用 DTO 与预置校验消息在 `src/common/common_dto.ts`（`XPageDTO`、`XPageOrderDTO`、`XPageInfo`、`ValidMsg`）。
 
-# production mode
-$ npm run start:prod
+### 6.7 Master 模块机制
+
+用于「启动期单例 + 有序初始化」的模块，适合数据库连接、缓存预热这类必须早于业务逻辑执行的工作。
+
+```typescript
+import { Master } from '../decorator/master.decorator';
+
+@Master('模块名' /*, 可选初始化参数 */)
+export class XXXXMaster {
+    public init() {
+        /* 返回 XCommonRet */
+    }
+}
 ```
 
-## 4 Test
+- `@Master` 通过 Proxy 实现单例：任何 `new` 得到的都是同一实例。
+- 文件名必须为 `*.master.ts`，放在 `src/common/master/` 下；`allmaster.ts` 会同步扫描同目录并 `require` 所有匹配文件。
+- **顺序很重要**：`allmaster.ts` 必须保持同步 `require`，改成异步 `import()` 会让 master 注册晚于 `app.module` 的模块图构建。
+- 另有 `@MasterAfter` / `initMasterAfter()` 用于 app 初始化之后再执行的模块，**目前尚未接入启动流程**。
+
+### 6.8 TypeORM 与 Redis 封装
+
+- `XTypeormUtils`：`builder()`、`transaction()`、`like()` / `like_begin()` / `like_end()`、`in()`、`scope()` / `scopeDate()`、`cleanNull()`、`bigInt()`、`fieldRename()` 等。事务会自动提交/回滚并返回 `XCommonRet`。
+- `XRedisService`：`get` / `set`（支持 TTL），是否启用由 `config.redis.enabled` 决定；未启用时打印错误日志并返回 `undefined`。
+- 查询别名使用 `EnumDBAlias`（`a` 到 `z`，共 26 个）。
+
+### 6.9 Swagger
+
+仅 `XEnvUtils.isDev === true` 时注册，路径 `/apidoc`。文档标题等配置目前写在 `src/main.ts` 中（`Cats example` 为示例值），可按需修改。生产环境不暴露。
+
+## 7. 开发规范
+
+### 7.1 命名约定（由 ESLint 强制）
+
+| 种类 | 规则 | 示例 |
+| --- | --- | --- |
+| class | `^X[A-Z]` | `XAppModule`、`XRedisService` |
+| interface | `^I[A-Za-z0-9_]` | `ISession`、`ILRConfig` |
+| enum | `^Enum[A-Za-z0-9_]` | `EnumErrorCode` |
+| type alias | `^T[A-Za-z0-9_]` | `TMasterDecorator` |
+| 方法参数 | `^param[A-Za-z0-9_]` | `paramPageNo` |
+| 变量 / 属性 | camelCase | `m_RedisClient` |
+
+### 7.2 代码风格
+
+- Prettier：`tabWidth 4`、单引号、`trailingComma: all`、`printWidth 120`、**行尾 CRLF**
+- `tsconfig.json` 也设置了 `newLine: "crlf"`，macOS / Linux 下提交前留意行尾差异
+- ESLint 使用 flat config `eslint.config.mjs`，类型规则基于 `typescript-eslint`
+- **禁止 `any`**：项目已全量消除 `any`，新代码请用 `unknown` 配合类型收窄
+
+### 7.3 TypeScript 关键配置
+
+- `target` / `lib`：ES2021；`module`：CommonJS，产物以 CJS 运行
+- `moduleResolution`: `bundler`（TS6 起 `node` / `node10` 废弃，TS7 将移除）
+- `rootDir`: `./src`（TS6 起不再自动推断，配置了 `outDir` 就必须显式声明）
+- `strict: true`，但 `strictPropertyInitialization: false`（便于 DTO / 实体声明）
+- `incremental: true`：会生成 `tsconfig.tsbuildinfo`（**未在 `.gitignore` 中，勿误提交**）
+
+## 8. 调试与测试
+
+### 8.1 VS Code / Cursor
+
+`.vscode/launch.json` 提供两个配置，均以 `--env test` 启动：
+
+- **编译并运行 - 本地测试**：先执行 `npmBuild` 任务（即 `npm run build`）再启动
+- **直接运行，不编译 - 本地测试**：直接启动已有的 `dist/main.js`
+
+> 注意：两份配置里的 `program` 写的是 `${workspaceFolder}\dist\main.js`（Windows 风格反斜杠）。在 macOS / Linux 下若 F5 无法启动，请改为 `${workspaceFolder}/dist/main.js`。
+
+### 8.2 命令行
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+node dist/main --env local     # 本地
+node dist/main --env test      # 测试
+npm run start:dev              # watch 模式
 ```
 
-## 5 Support
+### 8.3 测试
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+```bash
+npm run test          # 单元测试（testRegex: .*\.spec\.ts$，rootDir: src）
+npm run test:cov      # 覆盖率
+npm run test:e2e      # e2e，配置 test/jest-e2e.json
+```
 
-## 6 Stay in touch
+## 9. 已知问题
 
-- Author - [Kamil Myśliwiec](https://kamilmysliwiec.com)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+- **`npm run test` 会以 code 1 退出**：`src` 下没有任何 `*.spec.ts`，Jest 报 `No tests found`。可加 `--passWithNoTests` 或补测试。
+- **`test/app.e2e-spec.ts` 已过期**：它导入的 `AppModule` 已改名为 `XAppModule`，且断言 `GET /` 返回 `Hello World!`，与实际路由（`/notauth`、`/test`）和登录守卫都不匹配，需要重写。
+- **`initMasterAfter()` 未被调用**：`@MasterAfter` 修饰的模块目前不会初始化。
+- `src/common/decorator/xm_is_ascii.ts` 的文件名与实际导出（`xmIsCharDight`，校验「数字 + 大小写字母」）不一致；其正则 `^[A-Za-z0-9]+$` 也不是严格意义的 ASCII 校验。
+- `tsconfig.tsbuildinfo` 未加入 `.gitignore`；`package-lock.json` 被 `.gitignore` 忽略（依赖版本仅靠 `package.json` 的版本范围约束，无法完全复现安装结果）。
+- `config/env.*.yaml` 中的数据库密码、session `secret` 均为示例值，部署前必须替换，且不应提交真实凭据。
