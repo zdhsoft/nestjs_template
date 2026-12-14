@@ -40,3 +40,4 @@ config/final
 .vs
 runtime
 build_file
+.vscode/settings.json
