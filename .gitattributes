@@ -1,0 +1,4 @@
+# 钩子脚本必须以 LF 结尾，否则 macOS / Linux 下 shebang 会变成 "#!/bin/sh\r"
+# 导致 "cannot exec" 而静默失效（本项目 .prettierrc 与 tsconfig 全局使用 CRLF，必须显式豁免）
+.githooks/* text eol=lf
+*.sh text eol=lf

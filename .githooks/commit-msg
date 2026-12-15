@@ -1,0 +1,55 @@
+#!/bin/sh
+#
+# commit-msg 钩子：剥离工具自动追加的 AI / 联名尾注
+#
+# 背景：当前运行环境会在 git commit 时自动追加
+#   Co-authored-by: Grok Build <cursoragent@cursor.com>
+# 且注入发生在 git 写出 COMMIT_EDITMSG 之后、钩子之前，
+# 因此只能在 commit-msg 阶段清理，无法靠「写时注意」规避。
+#
+# 安装（每仓库一次，git 不会自动分发钩子）：
+#   git config core.hooksPath .githooks
+# 或手工复制：
+#   cp .githooks/commit-msg .git/hooks/commit-msg && chmod +x .git/hooks/commit-msg
+#
+# 保留的例外：真人署名的 DCO 签名（Signed-off-by 不含 AI/工具痕迹时保留）。
+
+msg_file="$1"
+[ -f "$msg_file" ] || exit 0
+
+tmp="$msg_file.zstrip"
+
+# 1) 逐行过滤，删除联名/工具尾注
+awk '
+    {
+        line = $0
+        low  = tolower(line)
+        if (low ~ /^[[:space:]]*co-authored-by:/) next
+        if (low ~ /^[[:space:]]*signed-off-by:.*(cursor|claude|gpt|copilot|codex|anthropic|openai|bot)/) next
+        if (low ~ /^[[:space:]]*generated[[:space:]-]*with/) next
+        if (low ~ /^[[:space:]]*made[[:space:]-]*with/) next
+        if (low ~ /generated with (cursor|claude|gpt|copilot|codex|chatgpt)/) next
+        print
+    }
+' "$msg_file" > "$tmp"
+
+# 2) 去掉尾部多余空行，但保留一行结尾换行
+awk '
+    { lines[NR] = $0 }
+    END {
+        last = NR
+        while (last > 0 && lines[last] ~ /^[[:space:]]*$/) last--
+        for (i = 1; i <= last; i++) print lines[i]
+    }
+' "$tmp" > "$tmp.2"
+
+# 3) 若清理后正文为空，则拒绝提交，避免产生空提交信息
+if [ ! -s "$tmp.2" ]; then
+    rm -f "$tmp" "$tmp.2"
+    echo "commit-msg: 提交信息清理后为空，已阻止提交。" >&2
+    exit 1
+fi
+
+mv "$tmp.2" "$msg_file"
+rm -f "$tmp"
+exit 0
